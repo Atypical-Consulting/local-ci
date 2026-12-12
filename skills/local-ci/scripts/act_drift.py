@@ -17,6 +17,8 @@ REF = re.compile(r"\b(secrets|vars)\.([A-Za-z_][A-Za-z0-9_]*)")
 RUNS_ON = re.compile(r"^\s*runs-on:\s*(.+?)\s*$", re.M)
 PROVIDED = {"GITHUB_TOKEN"}  # passed per run with -s GITHUB_TOKEN="$(gh auth token)"
 GENERATED = re.compile(r"auto-?generated|this (code|file) was generated|do not (edit|modify)", re.I)
+USES_DOTNET = re.compile(r"actions/setup-dotnet@|^\s*(?:-\s*)?run:.*\bdotnet\s", re.M)
+ICU_LESS_IMAGE = re.compile(r"(?:-P|--platform)[ =]+[^=\s]+=catthehacker/")
 HOST_FLAGS = re.compile(r"--(artifact-server-path|cache-server-path|bind|container-options)\b")
 
 
@@ -107,6 +109,10 @@ def check(root: Path) -> dict:
     for flag in sorted(set(HOST_FLAGS.findall(actrc))):
         report["drift"].append(f".actrc sets {flag}: act ignores host-path flags in a project .actrc "
                                "— pass it on the command line or in ~/.actrc")
+    if (any(USES_DOTNET.search(f.read_text()) for f in files) and ICU_LESS_IMAGE.search(actrc)
+            and "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" not in actrc):
+        report["drift"].append(".actrc maps to a catthehacker image, which has no libicu: dotnet aborts (exit 134) "
+                               "— add --env DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1, or map to an image with libicu")
     if platform.machine() == "arm64" and "linux/amd64" in actrc:
         report["drift"].append(".actrc forces linux/amd64 on Apple Silicon: breaks node after setup-* "
                                "actions and runs ~4.5x slower — run natively")
