@@ -61,6 +61,12 @@ The project `.actrc` should map the labels the drift check lists, and nothing mo
   If a job calls `dotnet` without an `actions/setup-dotnet` step, it passes on GitHub only by luck
   of the runner image; the right fix is to add the setup step to the workflow (a real fix that
   also pins the SDK on GitHub, so ask), not to switch to the `full-*` images (tens of GB).
+- **.NET needs libicu, which the `catthehacker/*:act-*` images lack.** `dotnet` aborts on its first
+  command (exit 134, `Couldn't find a valid ICU package`), while GitHub's runners have it. For a repo
+  whose workflows run `dotnet`, add `--env DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` to `.actrc`, with a
+  comment saying why. The trade-off: culture-sensitive code runs invariant locally. A repo whose tests
+  depend on cultures builds its own image instead (`FROM catthehacker/ubuntu:act-latest` plus
+  `libicu`) and maps the label to it. The drift check flags the gap.
 - **No host-path flags in the project file.** Recent act refuses flags that reach host resources
   (`--artifact-server-path`, `--cache-server-path`, binds…) when they come from a repo's `.actrc`
   — it prints a warning and ignores them, because a cloned repo should not decide what touches
